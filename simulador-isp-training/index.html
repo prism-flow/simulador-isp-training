@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🛠️ Simulador de Atendimento Técnico – ISP Training</title>
+  <meta name="description" content="Simulador de Atendimento Técnico para ISP: treino por fases com cliente IA, avaliação automática (1 a 5), e relatório final." />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https: http:;" />
+
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{
+      font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;
+      background:linear-gradient(135deg,#2563eb 0%,#1e40af 100%);
+      min-height:100vh;
+      transition:all .3s ease;
+    }
+    .container{max-width:1200px;margin:0 auto;padding:20px;}
+    .header{
+      background:rgba(255,255,255,.1);
+      backdrop-filter:blur(10px);
+      border-radius:15px;
+      padding:20px;
+      margin-bottom:20px;
+      display:flex;justify-content:space-between;align-items:center;
+    }
+    .header h1{color:#fff;font-size:26px;font-weight:600;}
+    .theme-toggle{
+      background:rgba(255,255,255,.2);
+      border:none;color:#fff;
+      padding:10px 15px;border-radius:8px;cursor:pointer;transition:all .3s ease;
+    }
+    .theme-toggle:hover{background:rgba(255,255,255,.3);}
+    .main-content{display:grid;grid-template-columns:300px 1fr;gap:20px;}
+    .sidebar{
+      background:rgba(255,255,255,.95);
+      border-radius:15px;padding:20px;height:fit-content;
+    }
+    .sidebar h3{color:#1e293b;margin-bottom:15px;font-size:18px;}
+    .phase-item{
+      background:#f8faff;border:2px solid #dbeafe;border-radius:10px;
+      padding:15px;margin-bottom:10px;cursor:pointer;transition:all .3s ease;
+      position:relative;
+    }
+    .phase-item.active{border-color:#2563eb;background:#eff6ff;}
+    .phase-item.locked{opacity:.5;cursor:not-allowed;background:#f1f5f9;}
+    .phase-item.completed{background:#ecfdf5;border-color:#10b981;}
+    .phase-title{font-weight:600;color:#1e293b;margin-bottom:5px;}
+    .phase-description{font-size:12px;color:#475569;}
+    .phase-score{
+      position:absolute;top:10px;right:10px;
+      background:#10b981;color:white;padding:2px 6px;border-radius:4px;font-size:10px;
+    }
+    .lock-icon{position:absolute;top:10px;right:10px;color:#999;}
+    .progress-bar{background:#e2e8f0;height:6px;border-radius:3px;margin:10px 0;overflow:hidden;}
+    .progress-fill{background:#2563eb;height:100%;transition:width .3s ease;}
+    .simulation-area{
+      background:rgba(255,255,255,.95);border-radius:15px;padding:0;overflow:hidden;
+      height:600px;display:flex;flex-direction:column;
+    }
+    .simulation-header{
+      background:#2563eb;color:white;padding:20px;
+      display:flex;justify-content:space-between;align-items:center;
+    }
+    .customer-info{display:flex;align-items:center;gap:15px;}
+    .customer-avatar{
+      width:50px;height:50px;border-radius:50%;background:#fff;
+      display:flex;align-items:center;justify-content:center;font-size:22px;
+    }
+    .customer-details h4{margin-bottom:4px;}
+    .emotion-indicator{
+      padding:4px 8px;border-radius:15px;font-size:12px;font-weight:500;
+    }
+    .emotion-frustrated{background:#fee2e2;color:#dc2626;}
+    .emotion-neutral{background:#fef3c7;color:#d97706;}
+    .emotion-satisfied{background:#dcfce7;color:#16a34a;}
+    .chat-area{
+      flex:1;padding:20px;overflow-y:auto;display:flex;flex-direction:column;gap:15px;
+    }
+    .message{
+      max-width:70%;padding:12px 16px;border-radius:15px;word-wrap:break-word;
+    }
+    .message.customer{
+      align-self:flex-start;background:#f1f5f9;border-bottom-left-radius:5px;
+    }
+    .message.agent{
+      align-self:flex-end;background:#2563eb;color:#fff;border-bottom-right-radius:5px;
+    }
+    .message-time{font-size:10px;opacity:.7;margin-top:5px;}
+    .input-area{
+      padding:20px;border-top:1px solid #e5e7eb;background:#f8fafc;
+    }
+    .input-container{display:flex;gap:10px;align-items:flex-end;}
+    textarea{
+      flex:1;padding:12px;border:1px solid #cbd5e1;border-radius:10px;
+      resize:vertical;min-height:20px;max-height:100px;font-family:inherit;
+    }
+    .send-button{
+      background:#2563eb;color:white;border:none;padding:12px 20px;
+      border-radius:10px;cursor:pointer;font-weight:500;transition:all .3s ease;
+    }
+    .send-button:hover{background:#1e40af;}
+    .send-button:disabled{background:#94a3b8;cursor:not-allowed;}
+    .welcome-screen{text-align:center;padding:50px;color:#475569;}
+    .welcome-screen h2{margin-bottom:15px;color:#1e293b;}
+    .start-button{
+      background:#2563eb;color:white;border:none;padding:15px 30px;border-radius:10px;
+      cursor:pointer;font-size:16px;font-weight:500;margin-top:20px;
+    }
+    .evaluation-modal{
+      position:fixed;top:0;left:0;width:100%;height:100%;
+      background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:1000;
+    }
+    .modal-content{
+      background:white;border-radius:15px;padding:30px;max-width:500px;width:90%;text-align:center;
+    }
+    .score-display{font-size:48px;font-weight:bold;color:#2563eb;margin:20px 0;}
+    .feedback-section{text-align:left;margin:20px 0;}
+    .feedback-item{
+      background:#f8faff;padding:10px;border-radius:8px;margin-bottom:10px;
+      border-left:4px solid #2563eb;
+    }
+    .close-modal{
+      background:#2563eb;color:white;border:none;padding:12px 24px;
+      border-radius:8px;cursor:pointer;font-weight:500;margin-top:20px;
+    }
+
+    /* Tema escuro */
+    .dark-theme{background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%);}
+    .dark-theme .sidebar,
+    .dark-theme .simulation-area{background:rgba(30,41,59,.95);color:#f1f5f9;}
+    .dark-theme .phase-item{background:#334155;border-color:#475569;color:#f1f5f9;}
+    .dark-theme .phase-item.active{border-color:#60a5fa;background:#1e3a8a;}
+    .dark-theme .message.customer{background:#475569;color:#f9fafb;}
+    @media(max-width:768px){
+      .main-content{grid-template-columns:1fr;}
+      .sidebar{order:2;}
+      .simulation-area{order:1;height:500px;}
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>🛠️ Simulador de Atendimento Técnico – ISP Training</h1>
+      <button class="theme-toggle" id="themeToggle">🌙 Modo Escuro</button>
+    </header>
+
+    <div class="main-content">
+      <aside class="sidebar">
+        <h3>Fases de Treinamento</h3>
+        <div class="progress-bar"><div class="progress-fill" id="progress" style="width:0%"></div></div>
+        <div id="phasesList"></div>
+      </aside>
+
+      <section class="simulation-area">
+        <div class="welcome-screen" id="welcome">
+          <h2>Bem-vindo ao Simulador</h2>
+          <p>Pratique suas habilidades de atendimento com clientes reais simulados por IA.</p>
+          <p>Complete todas as fases para concluir o treinamento.</p>
+          <button class="start-button" id="startBtn">Iniciar Treinamento</button>
+        </div>
+
+        <div class="simulation-header" id="headerChat" style="display:none;">
+          <div class="customer-info">
+            <div class="customer-avatar">👤</div>
+            <div class="customer-details">
+              <h4 id="customerName">Cliente Virtual</h4>
+              <span class="emotion-indicator emotion-frustrated" id="emotion">😠 Frustrado</span>
+            </div>
+          </div>
+          <button id="endBtn" style="background:#ef4444;color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;">Finalizar</button>
+        </div>
+
+        <div class="chat-area" id="chat" style="display:none;"></div>
+
+        <div class="input-area" id="inputArea" style="display:none;">
+          <div class="input-container">
+            <textarea id="userInput" placeholder="Digite sua resposta..."></textarea>
+            <button class="send-button" id="sendBtn">Enviar</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Modal Avaliação -->
+  <div class="evaluation-modal" id="modal">
+    <div class="modal-content">
+      <h2>Avaliação da Simulação</h2>
+      <div class="score-display" id="finalScore">4.2</div>
+      <div class="feedback-section">
+        <h4>Pontos Fortes:</h4>
+        <div id="positive"></div>
+        <h4>Pontos de Melhoria:</h4>
+        <div id="improvement"></div>
+      </div>
+      <button class="close-modal" id="closeModal">Continuar</button>
+    </div>
+  </div>
+
+  <script>
+    const CHAT_ENDPOINT = "/.netlify/functions/chat";
+    const TOTAL_FASES = 6;
+    let FASE_ATUAL = 1;
+    let ultimaFaseConcluida = false;
+
+    const SYSTEM_PROMPT = `Você é o CLIENTE de um provedor de internet.
+Jamais aja como atendente. Fale como cliente real com emoções (ex: [😠 Irritado]).
+Não exiba cabeçalhos ou avisos de treinamento.
+Ao fim de cada atendimento, faça a AVALIAÇÃO TÉCNICA DA FASE conforme o formato obrigatório (nota 1-5, sem 10/10).`;
+
+    const INITIAL_GREETING = "👋 Bem-vindo! Digite **INICIAR** para começar o atendimento.";
+
+    const PHASES = [
+      {id:1,nome:"Sem conexão (LOS vermelha)",descricao:"Falha total de sinal óptico"},
+      {id:2,nome:"Oscilação/Lentidão",descricao:"Problemas de velocidade e estabilidade"},
+      {id:3,nome:"Instabilidade em jogos",descricao:"Ping alto e perda de pacotes"},
+      {id:4,nome:"VPN corporativa",descricao:"Conexão corporativa não funciona"},
+      {id:5,nome:"Equipamento secundário",descricao:"Repetidor causa lentidão"},
+      {id:6,nome:"Instabilidade no IPTV",descricao:"Serviço IPTV travando"},
+    ];
+
+    // --- ELEMENTOS ---
+    const $chat=document.getElementById("chat");
+    const $input=document.getElementById("userInput");
+    const $send=document.getElementById("sendBtn");
+    const $welcome=document.getElementById("welcome");
+    const $headerChat=document.getElementById("headerChat");
+    const $inputArea=document.getElementById("inputArea");
+    const $progress=document.getElementById("progress");
+    const $phasesList=document.getElementById("phasesList");
+    const $theme=document.getElementById("themeToggle");
+    const $emotion=document.getElementById("emotion");
+
+    let chatHistory=[{role:"system",content:SYSTEM_PROMPT}];
+
+    // --- Monta Sidebar de Fases ---
+    PHASES.forEach(f=>{
+      const el=document.createElement("div");
+      el.className="phase-item"+(f.id===1?" active":" locked");
+      el.id="phase-"+f.id;
+      el.innerHTML=`<div class="phase-title">${f.id}. ${f.nome}</div>
+                    <div class="phase-description">${f.descricao}</div>`;
+      $phasesList.appendChild(el);
+    });
+
+    function addMessage(role,text){
+      const el=document.createElement("div");
+      el.className="message "+(role==="assistant"?"customer":"agent");
+      const now=new Date();
+      el.innerHTML=`${sanitizeMarkdown(text)}<div class="message-time">${now.toLocaleTimeString()}</div>`;
+      $chat.appendChild(el);
+      $chat.scrollTop=$chat.scrollHeight;
+    }
+
+    function sanitizeMarkdown(t){
+      // simples: permite **negrito** e quebra de linha
+      const esc=String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[m]));
+      return esc.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>');
+    }
+
+    async function callAI(msgs){
+      try{
+        const payload={model:"gpt-4o-mini",messages:msgs,temperature:0.6};
+        const r=await fetch(CHAT_ENDPOINT,{method:"POST",headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+        if(!r.ok) throw new Error('API respondeu com erro');
+        const j=await r.json();
+        return j?.choices?.[0]?.message?.content || "⚠️ Erro de conexão.";
+      }catch(e){
+        return "⚠️ Erro de rede. Tente novamente.";
+      }
+    }
+
+    function contextoFase(){
+      const f=PHASES[FASE_ATUAL-1];
+      return {role:"user",content:
+`Contexto (NÃO REVELE):
+Fase ${f.id}/${PHASES.length} - "${f.nome}"
+
+Inicie como CLIENTE, com emoção adequada, e aguarde o atendente pedir dados antes de prosseguir.
+
+Critérios:
+- ${f.descricao}
+
+Formato obrigatório ao encerrar a fase:
+📝 **Avaliação Técnica da Fase**
+✅ Pontos positivos: ...
+⚠️ Oportunidades de melhoria: ...
+🧪 Evidências: "..."
+💡 Plano de melhoria (3 bullets curtas)
+🧾 Nota final: X/5
+
+Depois escreva:
+👉 **Digite PROXIMO para iniciar a próxima fase.**`};
+    }
+
+    async function sendMessage(){
+      const text=($input.value||"").trim();
+      if(!text)return;
+      addMessage("user",text);
+      $input.value="";
+      $send.disabled=true;
+      chatHistory.push({role:"user",content:text});
+
+      if(/^iniciar$/i.test(text)){
+        FASE_ATUAL=1;ultimaFaseConcluida=false;
+        const fase=contextoFase();
+        chatHistory.push(fase);
+        const reply=await callAI(chatHistory);
+        addMessage("assistant",reply);
+        chatHistory.push({role:"assistant",content:reply});
+        $send.disabled=false;
+        return;
+      }
+
+      if(/^proximo$/i.test(text)){
+        if(!ultimaFaseConcluida){addMessage("assistant","⚠️ Conclua a fase atual antes de prosseguir.");$send.disabled=false;return;}
+        FASE_ATUAL++;
+        if(FASE_ATUAL> PHASES.length){
+          addMessage("assistant","🎉 Treinamento concluído! Digite **REINICIAR** para recomeçar.");
+          $send.disabled=false;
+          return;
+        }
+        ultimaFaseConcluida=false;
+        atualizarSidebar();
+        const fase=contextoFase();
+        chatHistory.push(fase);
+        const reply=await callAI(chatHistory);
+        addMessage("assistant",reply);
+        chatHistory.push({role:"assistant",content:reply});
+        $send.disabled=false;
+        return;
+      }
+
+      if(/^reiniciar$/i.test(text)){
+        location.reload();return;
+      }
+
+      const reply=await callAI(chatHistory);
+      addMessage("assistant",reply);
+      chatHistory.push({role:"assistant",content:reply});
+      $send.disabled=false;
+
+      if(/Nota final:\s*\d(\.\d)?\/?5/i.test(reply)){
+        ultimaFaseConcluida=true;
+        atualizarSidebar();
+      }
+
+      // Ajusta emoção básica conforme palavras-chave
+      const lower = text.toLowerCase();
+      if(lower.includes("entendo")||lower.includes("vamos")||lower.includes("ajudar")){
+        setEmotion("neutral");
+      }
+      if(lower.includes("resolvido")||lower.includes("obrigado")||lower.includes("perfeito")){
+        setEmotion("satisfied");
+      }
+    }
+
+    function setEmotion(type){
+      const map={frustrated:'😠 Frustrado',neutral:'😐 Neutro',satisfied:'😊 Satisfeito'};
+      $emotion.className='emotion-indicator emotion-'+type;
+      $emotion.textContent=map[type]||map.neutral;
+    }
+
+    function atualizarSidebar(){
+      document.querySelectorAll(".phase-item").forEach((el,i)=>{
+        el.classList.remove("active");
+        if(i+1<FASE_ATUAL) el.classList.add("completed");
+        if(i+1===FASE_ATUAL){ el.classList.add("active"); el.classList.remove("locked"); }
+      });
+      const progress = ((Math.min(FASE_ATUAL-1, PHASES.length))/PHASES.length)*100;
+      document.getElementById("progress").style.width = progress + "%";
+    }
+
+    // --- Eventos ---
+    document.getElementById("startBtn").onclick=()=>{
+      document.getElementById("welcome").style.display="none";
+      document.getElementById("headerChat").style.display="flex";
+      document.getElementById("chat").style.display="flex";
+      document.getElementById("inputArea").style.display="block";
+      addMessage("assistant",INITIAL_GREETING);
+    };
+    document.getElementById("sendBtn").onclick=sendMessage;
+    document.getElementById("userInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}});
+    document.getElementById("themeToggle").onclick=()=>{
+      document.body.classList.toggle("dark-theme");
+      document.getElementById("themeToggle").textContent=document.body.classList.contains("dark-theme")?"☀️ Modo Claro":"🌙 Modo Escuro";
+    };
+  </script>
+</body>
+</html>
