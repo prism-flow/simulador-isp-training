@@ -296,6 +296,22 @@ Depois escreva:
 👉 **Digite PROXIMO para iniciar a próxima fase.**`};
     }
 
+    function parseAndShowModal(reply){
+      const scoreMatch=reply.match(/Nota final:\s*(\d(?:[.,]\d)?)\s*\/?\s*5/i);
+      const score=scoreMatch?scoreMatch[1].replace(',','.'):"—";
+      document.getElementById("finalScore").textContent=score+"/5";
+
+      const posMatch=reply.match(/✅[^:\n]*:\s*([^\n]+(?:\n(?![⚠️🧪💡🧾✅]).*)*)/);
+      const posText=posMatch?posMatch[1].trim():"—";
+      document.getElementById("positive").innerHTML=`<div class="feedback-item">${sanitizeMarkdown(posText)}</div>`;
+
+      const impMatch=reply.match(/⚠️[^:\n]*:\s*([^\n]+(?:\n(?![✅🧪💡🧾⚠️]).*)*)/);
+      const impText=impMatch?impMatch[1].trim():"—";
+      document.getElementById("improvement").innerHTML=`<div class="feedback-item">${sanitizeMarkdown(impText)}</div>`;
+
+      document.getElementById("modal").style.display="flex";
+    }
+
     async function sendMessage(){
       const text=($input.value||"").trim();
       if(!text)return;
@@ -318,7 +334,7 @@ Depois escreva:
       if(/^proximo$/i.test(text)){
         if(!ultimaFaseConcluida){addMessage("assistant","⚠️ Conclua a fase atual antes de prosseguir.");$send.disabled=false;return;}
         FASE_ATUAL++;
-        if(FASE_ATUAL> PHASES.length){
+        if(FASE_ATUAL>PHASES.length){
           addMessage("assistant","🎉 Treinamento concluído! Digite **REINICIAR** para recomeçar.");
           $send.disabled=false;
           return;
@@ -343,13 +359,14 @@ Depois escreva:
       chatHistory.push({role:"assistant",content:reply});
       $send.disabled=false;
 
-      if(/Nota final:\s*\d(\.\d)?\/?5/i.test(reply)){
+      if(/Nota final:\s*\d(?:[.,]\d)?\s*\/?\s*5/i.test(reply)){
         ultimaFaseConcluida=true;
         atualizarSidebar();
+        parseAndShowModal(reply);
       }
 
       // Ajusta emoção básica conforme palavras-chave
-      const lower = text.toLowerCase();
+      const lower=text.toLowerCase();
       if(lower.includes("entendo")||lower.includes("vamos")||lower.includes("ajudar")){
         setEmotion("neutral");
       }
@@ -366,12 +383,17 @@ Depois escreva:
 
     function atualizarSidebar(){
       document.querySelectorAll(".phase-item").forEach((el,i)=>{
-        el.classList.remove("active");
-        if(i+1<FASE_ATUAL) el.classList.add("completed");
-        if(i+1===FASE_ATUAL){ el.classList.add("active"); el.classList.remove("locked"); }
+        el.classList.remove("active","locked","completed");
+        if(i+1<FASE_ATUAL){
+          el.classList.add("completed");
+        } else if(i+1===FASE_ATUAL){
+          el.classList.add("active");
+        } else {
+          el.classList.add("locked");
+        }
       });
-      const progress = ((Math.min(FASE_ATUAL-1, PHASES.length))/PHASES.length)*100;
-      document.getElementById("progress").style.width = progress + "%";
+      const concluidas=ultimaFaseConcluida?Math.min(FASE_ATUAL,PHASES.length):Math.max(0,FASE_ATUAL-1);
+      document.getElementById("progress").style.width=(concluidas/PHASES.length*100)+"%";
     }
 
     // --- Eventos ---
@@ -384,6 +406,23 @@ Depois escreva:
     };
     document.getElementById("sendBtn").onclick=sendMessage;
     document.getElementById("userInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}});
+    document.getElementById("endBtn").onclick=async()=>{
+      if($send.disabled)return;
+      $send.disabled=true;
+      const evalMsg={role:"user",content:"Por favor, faça a avaliação técnica desta fase agora."};
+      chatHistory.push(evalMsg);
+      addMessage("user","Por favor, faça a avaliação técnica desta fase agora.");
+      const reply=await callAI(chatHistory);
+      addMessage("assistant",reply);
+      chatHistory.push({role:"assistant",content:reply});
+      ultimaFaseConcluida=true;
+      atualizarSidebar();
+      parseAndShowModal(reply);
+      $send.disabled=false;
+    };
+    document.getElementById("closeModal").onclick=()=>{
+      document.getElementById("modal").style.display="none";
+    };
     document.getElementById("themeToggle").onclick=()=>{
       document.body.classList.toggle("dark-theme");
       document.getElementById("themeToggle").textContent=document.body.classList.contains("dark-theme")?"☀️ Modo Claro":"🌙 Modo Escuro";
